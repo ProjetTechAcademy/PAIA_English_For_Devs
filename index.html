@@ -1,0 +1,421 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Révision pour l'anglais - PAIA</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;700;900&display=swap');
+        
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #121212;
+            color: #f3f4f6;
+            scroll-behavior: smooth;
+        }
+
+        .no-scrollbar::-webkit-scrollbar { display: none; }
+
+        .accordion-content {
+            max-height: 0;
+            overflow: hidden;
+            transition: max-height 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+
+        .accordion-content.open {
+            max-height: 30000px; /* Capacité maximale pour 100 mots */
+        }
+
+        .orange-copyright { color: #f97316; }
+        
+        .sticky-search {
+            background-color: rgba(18, 18, 18, 0.98);
+            backdrop-filter: blur(20px);
+            z-index: 50;
+        }
+
+        .card-dev {
+            background-color: #1c1c1c;
+            border: 1px solid #2d2d2d;
+            transition: all 0.2s ease;
+        }
+
+        .card-dev:hover {
+            border-color: #f97316;
+            transform: translateY(-2px);
+            box-shadow: 0 12px 30px -10px rgba(249, 115, 22, 0.15);
+        }
+
+        .btn-audio:active { transform: scale(0.9); }
+        
+        /* Animation de chargement snappier */
+        .loading-ring {
+            border: 2px solid #333;
+            border-top: 2px solid #f97316;
+            border-radius: 50%;
+            width: 16px;
+            height: 16px;
+            animation: spin 0.8s linear infinite;
+        }
+        @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+    </style>
+</head>
+<body class="selection:bg-orange-500/30">
+
+    <div class="fixed top-0 left-0 w-full h-1 bg-gradient-to-r from-orange-500 to-amber-500 z-[100]"></div>
+
+    <header class="max-w-6xl mx-auto pt-12 pb-8 px-6 text-center">
+        <h1 class="text-2xl md:text-3xl font-black mb-2 text-white tracking-tight">Révision pour l'anglais</h1>
+        <p class="text-gray-500 text-[10px] font-bold uppercase tracking-[0.4em]">Module PAIA • 100 Expert Terms Edition</p>
+    </header>
+
+    <!-- Barre de Recherche -->
+    <div class="max-w-4xl mx-auto px-6 mb-8 sticky top-4">
+        <div class="sticky-search border border-gray-800 p-3 rounded-3xl shadow-2xl flex items-center">
+            <i data-lucide="search" class="ml-4 text-gray-500 w-5 h-5"></i>
+            <input type="text" id="searchInput" placeholder="Chercher un terme (ex: Hook, Latency, Deadline...)" class="w-full bg-transparent border-none py-3 px-4 focus:ring-0 outline-none text-white placeholder:text-gray-600">
+            <span id="wordCount" class="mr-4 text-[9px] text-orange-500 bg-orange-500/10 px-3 py-1.5 rounded-full border border-orange-500/20 font-black whitespace-nowrap uppercase">
+                Chargement...
+            </span>
+        </div>
+    </div>
+
+    <!-- Contenu Principal -->
+    <main class="max-w-6xl mx-auto px-6 pb-24" id="mainContent">
+        <!-- Accordéons injectés ici -->
+    </main>
+
+    <!-- Glossaire footer -->
+    <section class="max-w-6xl mx-auto mb-20 px-6">
+        <div class="bg-[#181818] p-8 rounded-[2.5rem] border border-gray-800 shadow-inner">
+            <h2 class="text-2xl font-black mb-8 flex items-center gap-3 text-white">
+                <i data-lucide="book" class="text-orange-500"></i> Glossaire Bilingue Instantané
+            </h2>
+            <div id="glossaryGrid" class="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-5 gap-4"></div>
+        </div>
+    </section>
+
+    <!-- Footer Signature -->
+    <footer class="max-w-6xl mx-auto pt-16 border-t border-gray-800 text-center pb-16 px-6">
+        <div class="space-y-6">
+            <p class="text-gray-400 font-black text-lg tracking-tight leading-relaxed">
+                💫 PAIA – Plateforme d’Actualisation & d’Information (IA) 💔 | 🌴 By Mathilde Martine PAISLEY 🌹
+            </p>
+            <div class="h-px w-12 bg-orange-500 mx-auto opacity-40"></div>
+            <p class="text-[11px] orange-copyright font-black uppercase tracking-[0.4em] leading-relaxed">
+                © 2026 Tous droits réservés<br/>
+                <span class="opacity-60 mt-2 block">🌴 Plateforme d’Analyse, d’Information et d’Accompagnement</span>
+            </p>
+        </div>
+    </footer>
+
+    <script>
+        const apiKey = ""; 
+        let isPlayingId = null;
+        const audioCache = new Map(); // Cache pour éviter les requêtes inutiles
+
+        // --- BASE DE DONNÉES COMPLÈTE (100 MOTS) ---
+        const vocabulary = [
+            // FRONTEND (25)
+            { term: "Accessibility", phonetic: "/əkˌsesəˈbɪləti/", definition: "Rendre le web utilisable par tous, incluant les personnes handicapées.", translation: "Accessibilité", category: "Frontend", phrases: [{en: "Check accessibility.", fr: "Vérifier l'accessibilité."}], qa: {q: "How to ensure accessibility?", a: "By using semantic HTML and ARIA labels."}},
+            { term: "Asset", phonetic: "/ˈæset/", definition: "Fichier statique (image, police) utilisé par l'app.", translation: "Ressource", category: "Frontend", phrases: [{en: "Optimize assets.", fr: "Optimiser les ressources."}], qa: {q: "Where are assets stored?", a: "Usually in the public or assets folder."}},
+            { term: "Browser", phonetic: "/ˈbraʊzə(r)/", definition: "Logiciel de consultation web (Chrome, Firefox).", translation: "Navigateur", category: "Frontend", phrases: [{en: "Update browser.", fr: "MàJ du navigateur."}], qa: {q: "Which browser is best?", a: "Chrome and Firefox are great for dev tools."}},
+            { term: "Callback", phonetic: "/ˈkɔːlbæk/", definition: "Fonction passée en argument d'une autre fonction.", translation: "Rappel", category: "Frontend", phrases: [{en: "Run callback.", fr: "Lancer le rappel."}], qa: {q: "What is a callback?", a: "A function executed after another function finishes."}},
+            { term: "Component", phonetic: "/kəmˈpəʊnənt/", definition: "Bloc d'interface réutilisable et indépendant.", translation: "Composant", category: "Frontend", phrases: [{en: "React component.", fr: "Composant React."}], qa: {q: "What is a component?", a: "A modular piece of UI that manages its own logic."}},
+            { term: "CSS", phonetic: "/ˌsiː.esˈes/", definition: "Langage de mise en forme des pages HTML.", translation: "Styles", category: "Frontend", phrases: [{en: "Write clean CSS.", fr: "Écrire du CSS propre."}], qa: {q: "What is CSS?", a: "Cascading Style Sheets for styling the web."}},
+            { term: "DOM", phonetic: "/dɒm/", definition: "Structure arborescente représentant la page web.", translation: "DOM", category: "Frontend", phrases: [{en: "Update the DOM.", fr: "Mettre à jour le DOM."}], qa: {q: "What does DOM mean?", a: "Document Object Model."}},
+            { term: "Event", phonetic: "/ɪˈvent/", definition: "Action détectée (clic, survol, clavier).", translation: "Événement", category: "Frontend", phrases: [{en: "Click event.", fr: "Événement clic."}], qa: {q: "How to handle a click?", a: "By adding an event listener to the element."}},
+            { term: "Flexbox", phonetic: "/ˈfleksbɒks/", definition: "Modèle d'alignement unidimensionnel (ligne/colonne).", translation: "Flexbox", category: "Frontend", phrases: [{en: "Center flex items.", fr: "Centrer les éléments flex."}], qa: {q: "Why use Flexbox?", a: "To easily align items in a flexible way."}},
+            { term: "Framework", phonetic: "/ˈfreɪmwɜːk/", definition: "Structure logicielle fournissant des outils globaux.", translation: "Framework", category: "Frontend", phrases: [{en: "React framework.", fr: "Framework React."}], qa: {q: "Which framework to use?", a: "React or Vue are popular choices for frontend."}},
+            { term: "Grid", phonetic: "/ɡrɪd/", definition: "Système de mise en page bidimensionnel (lignes et colonnes).", translation: "Grille", category: "Frontend", phrases: [{en: "CSS Grid layout.", fr: "Mise en page CSS Grid."}], qa: {q: "Grid vs Flexbox?", a: "Grid is for 2D, Flexbox is for 1D layouts."}},
+            { term: "Hook", phonetic: "/hʊk/", definition: "Fonction d'état dans les composants fonctionnels.", translation: "Hook", category: "Frontend", phrases: [{en: "Use state hook.", fr: "Utiliser le hook d'état."}], qa: {q: "What is a hook?", a: "A function to use state in functional components."}},
+            { term: "HTML", phonetic: "/ˌeɪtʃ.tiː.emˈel/", definition: "Langage de balisage pour structurer le contenu.", translation: "HTML", category: "Frontend", phrases: [{en: "Semantic HTML.", fr: "HTML sémantique."}], qa: {q: "Is HTML a language?", a: "Yes, it is a markup language."}},
+            { term: "Hydration", phonetic: "/haɪˈdreɪʃn/", definition: "Attachement de l'interactivité JS sur du HTML statique.", translation: "Hydratation", category: "Frontend", phrases: [{en: "Client hydration.", fr: "Hydratation client."}], qa: {q: "What is hydration?", a: "Attaching event listeners to server-rendered HTML."}},
+            { term: "Layout", phonetic: "/ˈleɪaʊt/", definition: "Organisation visuelle des éléments d'une page.", translation: "Mise en page", category: "Frontend", phrases: [{en: "Responsive layout.", fr: "Mise en page adaptative."}], qa: {q: "How to fix a layout?", a: "By checking flex or grid properties."}},
+            { term: "Library", phonetic: "/ˈlaɪbrəri/", definition: "Ensemble de fonctions prêtes à l'emploi (ex: Axios).", translation: "Bibliothèque", category: "Frontend", phrases: [{en: "JS library.", fr: "Bibliothèque JS."}], qa: {q: "Library vs Framework?", a: "A library is a tool, a framework is the blueprint."}},
+            { term: "Modal", phonetic: "/ˈməʊdl/", definition: "Fenêtre superposée bloquant l'accès au reste.", translation: "Modale", category: "Frontend", phrases: [{en: "Open the modal.", fr: "Ouvrir la modale."}], qa: {q: "When to use a modal?", a: "To focus user attention on one action."}},
+            { term: "Package", phonetic: "/ˈpækɪdʒ/", definition: "Module de code distribué via un gestionnaire (NPM).", translation: "Paquet", category: "Frontend", phrases: [{en: "Install package.", fr: "Installer le paquet."}], qa: {q: "How to add a package?", a: "Using npm install <name>."}},
+            { term: "Prop", phonetic: "/prɒp/", definition: "Propriété passée d'un parent à un enfant.", translation: "Prop", category: "Frontend", phrases: [{en: "Pass props.", fr: "Passer des props."}], qa: {q: "Are props mutable?", a: "No, they are read-only for the child."}},
+            { term: "Rendering", phonetic: "/ˈrendərɪŋ/", definition: "Processus d'affichage du code dans le navigateur.", translation: "Rendu", category: "Frontend", phrases: [{en: "Server rendering.", fr: "Rendu serveur."}], qa: {q: "What is SSR?", a: "Server-Side Rendering for fast initial load."}},
+            { term: "Responsive", phonetic: "/rɪˈspɒnsɪv/", definition: "Interface qui s'adapte à la largeur de l'écran.", translation: "Adaptatif", category: "Frontend", phrases: [{en: "Fully responsive.", fr: "Entièrement adaptatif."}], qa: {q: "Is it responsive?", a: "Yes, it works on mobile and desktop."}},
+            { term: "Selector", phonetic: "/sɪˈlektə(r)/", definition: "Cible un élément spécifique en CSS ou JS.", translation: "Sélecteur", category: "Frontend", phrases: [{en: "CSS selector.", fr: "Sélecteur CSS."}], qa: {q: "Select an ID?", a: "Using the hashtag symbol (#id)."}},
+            { term: "State", phonetic: "/steɪt/", definition: "Données dynamiques internes à un composant.", translation: "État", category: "Frontend", phrases: [{en: "Initial state.", fr: "État initial."}], qa: {q: "What is state?", a: "Data that changes over time in a component."}},
+            { term: "Template", phonetic: "/ˈtempleɪt/", definition: "Structure HTML générique réutilisable.", translation: "Modèle", category: "Frontend", phrases: [{en: "HTML template.", fr: "Modèle HTML."}], qa: {q: "Why use templates?", a: "To keep a consistent design across pages."}},
+            { term: "UX", phonetic: "/ˌjuːˈeks/", definition: "Qualité du ressenti de l'utilisateur final.", translation: "UX", category: "Frontend", phrases: [{en: "Improve UX.", fr: "Améliorer l'UX."}], qa: {q: "Why UX?", a: "To ensure the app is easy to use."}},
+
+            // BACKEND (25)
+            { term: "API", phonetic: "/ˌeɪ.piːˈaɪ/", definition: "Protocole permettant à deux serveurs de discuter.", translation: "API", category: "Backend", phrases: [{en: "REST API.", fr: "API REST."}], qa: {q: "What is an API?", a: "Application Programming Interface."}},
+            { term: "Auth", phonetic: "/ɔːθ/", definition: "Vérification de l'identité utilisateur (Login).", translation: "Auth", category: "Backend", phrases: [{en: "Auth token.", fr: "Jeton d'auth."}], qa: {q: "How to authenticate?", a: "Using a username and password."}},
+            { term: "Backend", phonetic: "/ˈbækend/", definition: "Partie serveur gérant les données et la logique.", translation: "Backend", category: "Backend", phrases: [{en: "Backend logic.", fr: "Logique backend."}], qa: {q: "What is backend?", a: "The server-side of an application."}},
+            { term: "Caching", phonetic: "/ˈkæʃɪŋ/", definition: "Stockage temporaire pour accélérer l'accès.", translation: "Cache", category: "Backend", phrases: [{en: "Clear cache.", fr: "Vider le cache."}], qa: {q: "Why cache?", a: "To speed up responses."}},
+            { term: "Cloud", phonetic: "/klaʊd/", definition: "Serveurs distants gérés par un tiers (AWS).", translation: "Cloud", category: "Backend", phrases: [{en: "Cloud storage.", fr: "Stockage cloud."}], qa: {q: "Which cloud?", a: "AWS, Azure or Google Cloud."}},
+            { term: "CRUD", phonetic: "/krʌd/", definition: "Quatre actions : Créer, Lire, Maj, Supprimer.", translation: "CRUD", category: "Backend", phrases: [{en: "CRUD logic.", fr: "Logique CRUD."}], qa: {q: "What is CRUD?", a: "Create, Read, Update, Delete."}},
+            { term: "Database", phonetic: "/ˈdeɪtəbeɪs/", definition: "Lieu de stockage structuré des informations.", translation: "Base de données", category: "Backend", phrases: [{en: "DB schema.", fr: "Schéma de base."}], qa: {q: "SQL or NoSQL?", a: "PostgreSQL or MongoDB."}},
+            { term: "Deployment", phonetic: "/dɪˈplɔɪmənt/", definition: "Mise en ligne finale sur un serveur.", translation: "Déploiement", category: "Backend", phrases: [{en: "Deploy to prod.", fr: "Déployer en prod."}], qa: {q: "Is it deployed?", a: "Yes, it is live."}},
+            { term: "Endpoint", phonetic: "/ˈendpɔɪnt/", definition: "URL spécifique pour faire une requête API.", translation: "Point d'accès", category: "Backend", phrases: [{en: "API endpoint.", fr: "Accès API."}], qa: {q: "What is the endpoint?", a: "The URL path for the request."}},
+            { term: "Environment", phonetic: "/ɪnˈvaɪrənmənt/", definition: "Contexte technique (Dév, Test, Prod).", translation: "Environnement", category: "Backend", phrases: [{en: "Prod env.", fr: "Env de prod."}], qa: {q: "Change env?", a: "Use environment variables."}},
+            { term: "Gateway", phonetic: "/ˈɡeɪtweɪ/", definition: "Point d'entrée unique d'un réseau.", translation: "Passerelle", category: "Backend", phrases: [{en: "API gateway.", fr: "Passerelle API."}], qa: {q: "What is a gateway?", a: "The entry point for API calls."}},
+            { term: "Hashing", phonetic: "/ˈhæʃɪŋ/", definition: "Chiffrement à sens unique (pour les MDP).", translation: "Hachage", category: "Backend", phrases: [{en: "Hash password.", fr: "Hacher le MDP."}], qa: {q: "Why hash?", a: "To store passwords securely."}},
+            { term: "Header", phonetic: "/ˈhedə(r)/", definition: "Métadonnées envoyées avec une requête HTTP.", translation: "En-tête", category: "Backend", phrases: [{en: "HTTP header.", fr: "En-tête HTTP."}], qa: {q: "Where is the token?", a: "In the auth header."}},
+            { term: "Latency", phonetic: "/ˈleɪtənsi/", definition: "Temps d'attente du réseau.", translation: "Latence", category: "Backend", phrases: [{en: "Network latency.", fr: "Latence réseau."}], qa: {q: "Fix latency?", a: "Optimize queries and use CDN."}},
+            { term: "Load Balancing", phonetic: "/ləʊd ˈbælənsɪŋ/", definition: "Équilibre du trafic sur plusieurs serveurs.", translation: "Répartition", category: "Backend", phrases: [{en: "Load balancer.", fr: "Répartiteur."}], qa: {q: "Why load balancing?", a: "To handle high traffic."}},
+            { term: "Microservices", phonetic: "/ˈmaɪkrəʊˌsɜːvɪsɪz/", definition: "Découpage d'une app en petits services autonomes.", translation: "Microservices", category: "Backend", phrases: [{en: "Split services.", fr: "Diviser les services."}], qa: {q: "Monolith?", a: "No, we use microservices."}},
+            { term: "Middleware", phonetic: "/ˈmɪdlweə(r)/", definition: "Code s'exécutant entre la requête et la route.", translation: "Middleware", category: "Backend", phrases: [{en: "Use middleware.", fr: "Utiliser middleware."}], qa: {q: "What is middleware?", a: "Code that runs before the route handler."}},
+            { term: "Payload", phonetic: "/ˈpeɪləʊd/", definition: "Les données réelles envoyées (corps du message).", translation: "Charge", category: "Backend", phrases: [{en: "JSON payload.", fr: "Charge JSON."}], qa: {q: "What's in the payload?", a: "The user data we sent."}},
+            { term: "Protocol", phonetic: "/ˈprəʊtəkɒl/", definition: "Règles standard de discussion (HTTP, FTP).", translation: "Protocole", category: "Backend", phrases: [{en: "HTTP protocol.", fr: "Protocole HTTP."}], qa: {q: "Which protocol?", a: "HTTPS is the standard."}},
+            { term: "Query", phonetic: "/ˈkwɪəri/", definition: "Demande précise à la base de données.", translation: "Requête", category: "Backend", phrases: [{en: "SQL query.", fr: "Requête SQL."}], qa: {q: "Run query?", a: "I am querying the database."}},
+            { term: "Queue", phonetic: "/kjuː/", definition: "Liste de tâches à traiter asynchronement.", translation: "File", category: "Backend", phrases: [{en: "Job queue.", fr: "File de tâches."}], qa: {q: "Why queue?", a: "To handle heavy background tasks."}},
+            { term: "Scalability", phonetic: "/ˌskeɪləˈbɪləti/", definition: "Capacité à tenir le choc face au trafic.", translation: "Évolutivité", category: "Backend", phrases: [{en: "Auto scaling.", fr: "Mise à l'échelle auto."}], qa: {q: "How to scale?", a: "Add more server instances."}},
+            { term: "Serialization", phonetic: "/ˌsɪərɪəlaɪˈzeɪʃn/", definition: "Conversion de données en texte JSON.", translation: "Sérialisation", category: "Backend", phrases: [{en: "Data serialize.", fr: "Sérialiser données."}], qa: {q: "Why serialize?", a: "To send data over the network."}},
+            { term: "Token", phonetic: "/ˈtəʊkən/", definition: "Code temporaire prouvant l'accès.", translation: "Jeton", category: "Backend", phrases: [{en: "Access token.", fr: "Jeton d'accès."}], qa: {q: "Store token?", a: "In a secure cookie."}},
+            { term: "Websocket", phonetic: "/ˈwebˌsɒkɪt/", definition: "Canal bidirectionnel temps réel.", translation: "Lien Direct", category: "Backend", phrases: [{en: "Open websocket.", fr: "Ouvrir le lien."}], qa: {q: "Websocket usage?", a: "For chat or live notifications."}},
+
+            // WORKFLOW (25)
+            { term: "Agile", phonetic: "/ˈædʒaɪl/", definition: "Méthode de travail par cycles courts.", translation: "Agile", category: "Workflow", phrases: [{en: "Agile team.", fr: "Équipe agile."}], qa: {q: "Are you agile?", a: "Yes, we work in iterations."}},
+            { term: "Backlog", phonetic: "/ˈbæklɒɡ/", definition: "Liste ordonnée de choses à faire.", translation: "Liste", category: "Workflow", phrases: [{en: "Clean backlog.", fr: "Nettoyer la liste."}], qa: {q: "What's in it?", a: "Features and bug fixes."}},
+            { term: "Branch", phonetic: "/brɑːntʃ/", definition: "Espace de travail isolé sur Git.", translation: "Branche", category: "Workflow", phrases: [{en: "Main branch.", fr: "Branche principale."}], qa: {q: "New branch?", a: "git checkout -b feature-name."}},
+            { term: "CI/CD", phonetic: "/siː aɪ siː diː/", definition: "Chaîne auto de tests et déploiement.", translation: "CI/CD", category: "Workflow", phrases: [{en: "Fix CI/CD.", fr: "Réparer le CI/CD."}], qa: {q: "What is CI/CD?", a: "Continuous Integration and Deployment."}},
+            { term: "Clone", phonetic: "/kləʊn/", definition: "Action de copier un dépôt distant.", translation: "Copie", category: "Workflow", phrases: [{en: "Clone repo.", fr: "Cloner le dépôt."}], qa: {q: "Command?", a: "git clone <url>."}},
+            { term: "Commit", phonetic: "/kəˈmɪt/", definition: "Sauvegarde locale des changements Git.", translation: "Validation", category: "Workflow", phrases: [{en: "Commit changes.", fr: "Valider les modifs."}], qa: {q: "Good practice?", a: "Small, frequent commits."}},
+            { term: "Debugging", phonetic: "/ˌdiːˈbʌɡɪŋ/", definition: "Action de traquer et corriger un bug.", translation: "Débogage", category: "Workflow", phrases: [{en: "Fix the bug.", fr: "Réparer le bug."}], qa: {q: "Status?", a: "I am debugging the login."}},
+            { term: "Documentation", phonetic: "/ˌdɒkjumenˈteɪʃn/", definition: "Mode d'emploi technique du code.", translation: "Documentation", category: "Workflow", phrases: [{en: "Read the docs.", fr: "Lire la doc."}], qa: {q: "Is it documented?", a: "Yes, check the README."}},
+            { term: "Environment", phonetic: "/ɪnˈvaɪrənmənt/", definition: "Lieu où tourne le code (Local, Prod).", translation: "Environnement", category: "Workflow", phrases: [{en: "Local env.", fr: "Env local."}], qa: {q: "Where?", a: "I am testing in staging."}},
+            { term: "Feature", phonetic: "/ˈfiːtʃə(r)/", definition: "Nouvelle fonctionnalité ou option.", translation: "Option", category: "Workflow", phrases: [{en: "New feature.", fr: "Nouvelle option."}], qa: {q: "Is it ready?", a: "Almost, testing in progress."}},
+            { term: "Git", phonetic: "/ɡɪt/", definition: "Outil de gestion de versions de code.", translation: "Git", category: "Workflow", phrases: [{en: "Git pull.", fr: "Git tirer."}], qa: {q: "Do you use Git?", a: "Yes, for version control."}},
+            { term: "Hotfix", phonetic: "/ˈhɒtfɪks/", definition: "Réparation urgente en production.", translation: "Réparation", category: "Workflow", phrases: [{en: "Urgent fix.", fr: "Réparation urgente."}], qa: {q: "Hotfix status?", a: "Live and working."}},
+            { term: "Issue", phonetic: "/ˈɪʃuː/", definition: "Ticket décrivant un bug ou une tâche.", translation: "Ticket", category: "Workflow", phrases: [{en: "Open ticket.", fr: "Ouvrir un ticket."}], qa: {q: "Fix this issue?", a: "I will start tomorrow."}},
+            { term: "Merge", phonetic: "/mɜːdʒ/", definition: "Fusionner deux versions du code.", translation: "Fusionner", category: "Workflow", phrases: [{en: "Merge code.", fr: "Fusionner le code."}], qa: {q: "Ready to merge?", a: "Yes, code review is done."}},
+            { term: "Patch", phonetic: "/pætʃ/", definition: "Mise à jour mineure de sécurité.", translation: "Patch", category: "Workflow", phrases: [{en: "Security patch.", fr: "Patch sécurité."}], qa: {q: "Patch needed?", a: "Yes, for the API vulnerability."}},
+            { term: "Pipeline", phonetic: "/ˈpaɪplaɪn/", definition: "Série d'étapes auto vers la mise en ligne.", translation: "Chaîne", category: "Workflow", phrases: [{en: "Run pipeline.", fr: "Lancer la chaîne."}], qa: {q: "Pipeline status?", a: "Green and successful."}},
+            { term: "Production", phonetic: "/prəˈdʌkʃn/", definition: "Environnement réel accessible aux clients.", translation: "Live", category: "Workflow", phrases: [{en: "Go live.", fr: "Passer en direct."}], qa: {q: "Is it in prod?", a: "Yes, it's live."}},
+            { term: "Pull", phonetic: "/pʊl/", definition: "Récupérer les mises à jour distantes.", translation: "Tirer", category: "Workflow", phrases: [{en: "Pull updates.", fr: "Tirer les MàJ."}], qa: {q: "Did you pull?", a: "Yes, my local is up to date."}},
+            { term: "Push", phonetic: "/pʊʃ/", definition: "Envoyer ses modifs sur le serveur distant.", translation: "Pousser", category: "Workflow", phrases: [{en: "Push code.", fr: "Pousser le code."}], qa: {q: "Pushing now?", a: "Yes, right after my tests."}},
+            { term: "Rebase", phonetic: "/ˌriːˈbeɪs/", definition: "Réorganiser l'historique Git linéairement.", translation: "Réaligner", category: "Workflow", phrases: [{en: "Rebase main.", fr: "Réaligner main."}], qa: {q: "Merge or rebase?", a: "Rebase for a clean log."}},
+            { term: "Refactoring", phonetic: "/ˌriːˈfæktərɪŋ/", definition: "Nettoyage du code sans changer l'effet.", translation: "Remaniement", category: "Workflow", phrases: [{en: "Refactor logic.", fr: "Remanier logique."}], qa: {q: "Why refactor?", a: "To improve code quality."}},
+            { term: "Repository", phonetic: "/rɪˈpɒzətri/", definition: "Lieu où le projet Git est stocké.", translation: "Dépôt", category: "Workflow", phrases: [{en: "Git repo.", fr: "Dépôt Git."}], qa: {q: "Where is it?", a: "On GitHub/GitLab."}},
+            { term: "Sprint", phonetic: "/sprɪnt/", definition: "Cycle de travail Agile de 1 à 4 semaines.", translation: "Cycle", category: "Workflow", phrases: [{en: "Sprint ends.", fr: "Fin du cycle."}], qa: {q: "Ready for demo?", a: "Yes, sprint goal achieved."}},
+            { term: "Staging", phonetic: "/ˈsteɪdʒɪŋ/", definition: "Plateforme de test miroir de la production.", translation: "Pré-prod", category: "Workflow", phrases: [{en: "Test staging.", fr: "Tester pré-prod."}], qa: {q: "Is it in staging?", a: "Yes, QA is verifying it."}},
+            { term: "Versioning", phonetic: "/ˈvɜːʃənɪŋ/", definition: "Système de numérotation des versions (v1, v2).", translation: "Versionnage", category: "Workflow", phrases: [{en: "New version.", fr: "Nouvelle version."}], qa: {q: "What version?", a: "We are on version 3.0."}},
+
+            // SOFT SKILLS (15)
+            { term: "Blocker", phonetic: "/ˈblɒkə(r)/", definition: "Problème majeur arrêtant le travail.", translation: "Bloquant", category: "Soft Skills", phrases: [{en: "No blockers.", fr: "Pas de blocage."}], qa: {q: "Any blockers?", a: "Yes, waiting for credentials."}},
+            { term: "Brainstorming", phonetic: "/ˈbreɪnstɔːmɪŋ/", definition: "Réunion pour trouver des idées neuves.", translation: "Idées", category: "Soft Skills", phrases: [{en: "Idea session.", fr: "Session d'idées."}], qa: {q: "Brainstorming time?", a: "Let's do it after lunch."}},
+            { term: "Communication", phonetic: "/kəˌmjuːnɪˈkeɪʃn/", definition: "Action de partager l'info clairement.", translation: "Dialogue", category: "Soft Skills", phrases: [{en: "Team talk.", fr: "Dialogue équipe."}], qa: {q: "How to chat?", a: "Via Slack or Zoom calls."}},
+            { term: "Deadline", phonetic: "/ˈdedlaɪn/", definition: "Date limite impérative à respecter.", translation: "Échéance", category: "Soft Skills", phrases: [{en: "Respect deadline.", fr: "Respecter l'échéance."}], qa: {q: "Meet deadline?", a: "Yes, we are on track."}},
+            { term: "Empathy", phonetic: "/ˈempəθi/", definition: "Comprendre les besoins des autres.", translation: "Empathie", category: "Soft Skills", phrases: [{en: "User empathy.", fr: "Empathie utilisateur."}], qa: {q: "Empathy?", a: "Yes, understanding user pain."}},
+            { term: "Feedback", phonetic: "/ˈfiːdbæk/", definition: "Critique constructive sur le travail.", translation: "Avis", category: "Soft Skills", phrases: [{en: "Need feedback.", fr: "Besoin d'avis."}], qa: {q: "Your feedback?", a: "Code is good, needs more tests."}},
+            { term: "Flexibility", phonetic: "/ˌfleksəˈbɪləti/", definition: "Capacité à s'adapter aux changements.", translation: "Souplesse", category: "Soft Skills", phrases: [{en: "Be flexible.", fr: "Être souple."}], qa: {q: "Change tasks?", a: "Yes, I am flexible."}},
+            { term: "Leadership", phonetic: "/ˈliːdəʃɪp/", definition: "Capacité à guider et motiver l'équipe.", translation: "Direction", category: "Soft Skills", phrases: [{en: "Lead by example.", fr: "Mener par l'exemple."}], qa: {q: "Who leads?", a: "The senior frontend dev."}},
+            { term: "Methodology", phonetic: "/ˌmeθəˈdɒlədʒi/", definition: "Ensemble de règles de travail (Agile).", translation: "Méthode", category: "Soft Skills", phrases: [{en: "Scrum method.", fr: "Méthode Scrum."}], qa: {q: "Which method?", a: "Agile Scrum framework."}},
+            { term: "Onboarding", phonetic: "/ˈɒnbɔːdɪŋ/", definition: "Phase d'accueil et formation du nouveau.", translation: "Intégration", category: "Soft Skills", phrases: [{en: "New onboarding.", fr: "Nouvelle intégration."}], qa: {q: "Onboarding done?", a: "Yes, I have all tools ready."}},
+            { term: "Requirement", phonetic: "/rɪˈkwaɪəmənt/", definition: "Besoin spécifique demandé par le client.", translation: "Besoin", category: "Soft Skills", phrases: [{en: "New requirement.", fr: "Nouveau besoin."}], qa: {q: "Is it needed?", a: "Yes, it's a core requirement."}},
+            { term: "Roadmap", phonetic: "/ˈrəʊdmæp/", definition: "Plan prévisionnel à long terme du projet.", translation: "Plan", category: "Soft Skills", phrases: [{en: "Product plan.", fr: "Plan produit."}], qa: {q: "What's next?", a: "Mobile app in Q4."}},
+            { term: "Stakeholder", phonetic: "/ˈsteɪkhəʊldə(r)/", definition: "Toute personne impactée par le projet.", translation: "Impliqué", category: "Soft Skills", phrases: [{en: "Talk to client.", fr: "Parler au client."}], qa: {q: "Who is it?", a: "The product owner."}},
+            { term: "Stand-up", phonetic: "/ˈstændʌp/", definition: "Réunion courte du matin (mêlée).", translation: "Mêlée", category: "Soft Skills", phrases: [{en: "Daily meeting.", fr: "Mêlée quotidienne."}], qa: {q: "Time?", a: "9:30 AM everyday."}},
+            { term: "Troubleshooting", phonetic: "/ˈtrʌblʃuːtɪŋ/", definition: "Action de chercher la cause d'une panne.", translation: "Dépannage", category: "Soft Skills", phrases: [{en: "Fix the crash.", fr: "Réparer le crash."}], qa: {q: "Help?", a: "Let's troubleshoot the API."}},
+
+            // CONCEPTS (10)
+            { term: "Abstraction", phonetic: "/æbˈstrækʃn/", definition: "Simplification du code en cachant les détails.", translation: "Simplification", category: "Concepts", phrases: [{en: "Code abstraction.", fr: "Simplifier code."}], qa: {q: "Why?", a: "To focus on the logic."}},
+            { term: "Asynchronous", phonetic: "/eɪˈsɪŋkrənəs/", definition: "Qui ne bloque pas le reste du programme.", translation: "Asynchrone", category: "Concepts", phrases: [{en: "Async call.", fr: "Appel asynchrone."}], qa: {q: "Why?", a: "To keep the app responsive."}},
+            { term: "Concurrency", phonetic: "/kənˈkʌrənsi/", definition: "Plusieurs tâches tournant en même temps.", translation: "Parallélisme", category: "Concepts", phrases: [{en: "Manage concurrent.", fr: "Gérer parallèle."}], qa: {q: "Concurrent?", a: "Yes, multiple threads."}},
+            { term: "Consistency", phonetic: "/kənˈsɪstənsi/", definition: "Cohérence globale du système.", translation: "Cohérence", category: "Concepts", phrases: [{en: "UI matching.", fr: "Cohérence UI."}], qa: {q: "Why?", a: "To avoid user confusion."}},
+            { term: "Dependency", phonetic: "/dɪˈpendənsi/", definition: "Lien vers un code tiers indispensable.", translation: "Dépendance", category: "Concepts", phrases: [{en: "Update dep.", fr: "MàJ dépendance."}], qa: {q: "Too many?", a: "Yes, we must reduce them."}},
+            { term: "Integration", phonetic: "/ˌɪntɪˈɡreɪʃn/", definition: "Action de lier deux systèmes entre eux.", translation: "Lien", category: "Concepts", phrases: [{en: "API link.", fr: "Lien API."}], qa: {q: "Done?", a: "Yes, integration is complete."}},
+            { term: "Mocking", phonetic: "/ˈmɒkɪŋ/", definition: "Création de faux serveurs pour tester.", translation: "Simulation", category: "Concepts", phrases: [{en: "Mock API.", fr: "Simuler API."}], qa: {q: "Why mock?", a: "To test without the real DB."}},
+            { term: "Performance", phonetic: "/pəˈfɔːməns/", definition: "Rapidité et économie de ressources.", translation: "Rapidité", category: "Concepts", phrases: [{en: "Fast app.", fr: "App rapide."}], qa: {q: "How?", a: "Under 1 second load."}},
+            { term: "Redundancy", phonetic: "/rɪˈdʌndənsi/", definition: "Doublement des serveurs pour la sécurité.", translation: "Doublon", category: "Concepts", phrases: [{en: "Safe server.", fr: "Serveur sûr."}], qa: {q: "Why?", a: "In case of failure."}},
+            { term: "Technical Debt", phonetic: "/ˈteknɪkl det/", definition: "Coût futur des raccourcis de code actuels.", translation: "Dette", category: "Concepts", phrases: [{en: "High debt.", fr: "Haute dette."}], qa: {q: "Fix it?", a: "Refactor in the next sprint."}}
+        ];
+
+        // --- TRI ALPHABÉTIQUE ---
+        vocabulary.sort((a, b) => a.term.localeCompare(b.term));
+
+        // --- LOGIQUE AUDIO OPTIMISÉE POUR CHROME ---
+        async function speak(text, btnId, lang = 'en') {
+            if (isPlayingId) return;
+            
+            // Check cache
+            if (audioCache.has(text + lang)) {
+                playCachedAudio(audioCache.get(text + lang), btnId);
+                return;
+            }
+
+            isPlayingId = btnId;
+            const btn = document.getElementById(btnId);
+            const original = btn.innerHTML;
+            btn.innerHTML = '<div class="loading-ring mx-auto"></div>';
+
+            try {
+                const prompt = lang === 'en' ? `Say in English: ${text}` : `Dis en français: ${text}`;
+                const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-tts:generateContent?key=${apiKey}`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        contents: [{ parts: [{ text: prompt }] }],
+                        generationConfig: {
+                            responseModalities: ["AUDIO"],
+                            speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: lang === 'en' ? "Puck" : "Leda" } } }
+                        }
+                    })
+                });
+
+                const result = await response.json();
+                const base64 = result.candidates?.[0]?.content?.parts?.[0]?.inlineData?.data;
+                
+                if (base64) {
+                    audioCache.set(text + lang, base64);
+                    playCachedAudio(base64, btnId, original);
+                } else {
+                    throw new Error("No audio");
+                }
+            } catch (e) {
+                btn.innerHTML = original;
+                isPlayingId = null;
+            }
+        }
+
+        function playCachedAudio(base64, btnId, originalIcon) {
+            const btn = document.getElementById(btnId);
+            const binary = window.atob(base64);
+            const bytes = new Uint8Array(binary.length);
+            for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+            
+            // Wav construction direct
+            const wavHeader = new ArrayBuffer(44);
+            const view = new DataView(wavHeader);
+            const writeStr = (o, s) => { for (let i = 0; i < s.length; i++) view.setUint8(o + i, s.charCodeAt(i)); };
+            writeStr(0, 'RIFF'); view.setUint32(4, 36 + bytes.length, true); writeStr(8, 'WAVE'); writeStr(12, 'fmt ');
+            view.setUint32(16, 16, true); view.setUint16(20, 1, true); view.setUint16(22, 1, true);
+            view.setUint32(24, 24000, true); view.setUint32(28, 48000, true); view.setUint16(32, 2, true);
+            view.setUint16(34, 16, true); writeStr(36, 'data'); view.setUint32(40, bytes.length, true);
+
+            const blob = new Blob([wavHeader, bytes], { type: 'audio/wav' });
+            const audio = new Audio(URL.createObjectURL(blob));
+            
+            audio.onended = () => {
+                if (originalIcon) btn.innerHTML = originalIcon;
+                isPlayingId = null;
+                lucide.createIcons();
+            };
+            audio.play();
+        }
+
+        // --- RENDERING ---
+        function toggleAccordion(catId) {
+            const content = document.getElementById(`content-${catId}`);
+            const icon = document.getElementById(`icon-${catId}`);
+            const isOpen = content.classList.contains('open');
+            
+            // Close others (facultatif, pour la rapidité)
+            document.querySelectorAll('.accordion-content').forEach(c => c.classList.remove('open'));
+            document.querySelectorAll('[id^="icon-"]').forEach(i => i.style.transform = 'rotate(0deg)');
+
+            if (!isOpen) {
+                content.classList.add('open');
+                icon.style.transform = 'rotate(180deg)';
+            }
+        }
+
+        function renderUI() {
+            const search = document.getElementById('searchInput').value.toLowerCase();
+            const filtered = vocabulary.filter(v => 
+                v.term.toLowerCase().includes(search) || 
+                v.translation.toLowerCase().includes(search) || 
+                v.definition.toLowerCase().includes(search)
+            );
+
+            document.getElementById('wordCount').innerText = `${filtered.length} MOTS ACTIFS`;
+
+            const categoriesOrder = ['Frontend', 'Backend', 'Workflow', 'Soft Skills', 'Concepts'];
+            const mainContainer = document.getElementById('mainContent');
+            mainContainer.innerHTML = categoriesOrder.map(cat => {
+                const catWords = filtered.filter(v => v.category === cat);
+                if (catWords.length === 0) return '';
+                const catId = cat.replace(/\s+/g, '-').toLowerCase();
+
+                return `
+                    <div class="mb-6 border border-gray-800 rounded-3xl overflow-hidden bg-[#181818]">
+                        <button onclick="toggleAccordion('${catId}')" class="w-full flex justify-between items-center p-6 text-white font-black uppercase tracking-widest bg-[#1f1f1f] hover:bg-[#252525] transition-all border-b border-gray-800">
+                            <span class="flex items-center gap-3"><i data-lucide="layers" class="w-4 h-4 text-orange-500"></i> ${cat}</span>
+                            <i data-lucide="chevron-down" id="icon-${catId}" class="transition-transform w-5 h-5"></i>
+                        </button>
+                        <div id="content-${catId}" class="accordion-content open">
+                            <div class="p-6 grid grid-cols-1 md:grid-cols-2 gap-6">
+                                ${catWords.map((v) => {
+                                    const globalIndex = vocabulary.indexOf(v);
+                                    return `
+                                    <div class="card-dev rounded-3xl flex flex-col">
+                                        <div class="p-6">
+                                            <div class="flex justify-between items-start mb-4">
+                                                <div class="flex-1">
+                                                    <div class="flex items-center gap-3 flex-wrap">
+                                                        <h3 class="text-xl font-black text-white">${v.term}</h3>
+                                                        <span class="phonetic-text text-[10px] font-medium px-2 py-1 bg-white/5 rounded-lg border border-white/5">${v.phonetic}</span>
+                                                        <button id="v-en-${globalIndex}" onclick="speak('${v.term.replace(/'/g, "\\'")}', 'v-en-${globalIndex}', 'en')" class="btn-audio p-2 bg-gray-800 rounded-xl hover:bg-orange-500 hover:text-white transition-all">
+                                                            <i data-lucide="volume-2" class="w-4 h-4"></i>
+                                                        </button>
+                                                    </div>
+                                                    <p class="text-[10px] text-gray-500 mt-2 font-bold uppercase tracking-widest">${v.translation}</p>
+                                                </div>
+                                            </div>
+                                            <p class="text-xs text-gray-400 leading-relaxed mb-4 p-4 bg-gray-900/50 rounded-2xl border border-gray-800 italic">
+                                                ${v.definition}
+                                            </p>
+
+                                            <div class="mb-4 bg-orange-500/5 border border-orange-500/10 p-4 rounded-2xl">
+                                                <div class="flex items-center gap-2 mb-2 text-[9px] font-black text-orange-400 uppercase">
+                                                    <i data-lucide="message-square" class="w-3 h-3"></i> Coaching Entretien
+                                                </div>
+                                                <p class="text-[11px] text-gray-300 font-black mb-1">Q: ${v.qa.q}</p>
+                                                <p class="text-[11px] text-gray-400 italic">A: ${v.qa.a}</p>
+                                            </div>
+
+                                            <div class="space-y-2">
+                                                ${v.phrases.map((p, pi) => `
+                                                    <div class="bg-[#121212] p-3 rounded-2xl flex justify-between items-center group cursor-pointer hover:bg-[#222] transition-colors" onclick="speak('${p.en.replace(/'/g, "\\'")}', 'ph-${globalIndex}-${pi}', 'en')">
+                                                        <div class="flex-1">
+                                                            <p class="text-[11px] text-white font-black group-hover:text-orange-400 transition-colors">“${p.en}”</p>
+                                                            <p class="text-[9px] text-gray-500 italic font-medium">${p.fr}</p>
+                                                        </div>
+                                                        <div id="ph-${globalIndex}-${pi}" class="opacity-30 group-hover:opacity-100 transition-opacity">
+                                                            <i data-lucide="play" class="w-3 h-3 text-orange-500"></i>
+                                                        </div>
+                                                    </div>
+                                                `).join('')}
+                                            </div>
+                                        </div>
+                                    </div>
+                                    `;
+                                }).join('')}
+                            </div>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+
+            const glossaryGrid = document.getElementById('glossaryGrid');
+            glossaryGrid.innerHTML = vocabulary.map((v, i) => `
+                <div class="bg-[#121212] p-4 rounded-3xl border border-gray-800 hover:border-orange-500/30 transition-all group flex flex-col justify-between h-full">
+                    <div>
+                        <div class="text-[7px] text-orange-500 font-black mb-1 uppercase opacity-50">${v.category}</div>
+                        <div class="text-[11px] font-black text-white group-hover:text-orange-400 truncate mb-3">${v.term}</div>
+                    </div>
+                    <div class="flex gap-2 justify-end pt-2 border-t border-gray-800/50">
+                        <button id="g-en-${i}" onclick="speak('${v.term.replace(/'/g, "\\'")}', 'g-en-${i}', 'en')" class="btn-audio p-1.5 bg-gray-800 rounded-lg hover:bg-orange-500 text-white"><i data-lucide="volume-2" class="w-3 h-3"></i></button>
+                        <button id="g-fr-${i}" onclick="speak('${v.translation.replace(/'/g, "\\'")}', 'g-fr-${i}', 'fr')" class="btn-audio p-1.5 bg-gray-800 rounded-lg hover:bg-amber-600 text-white"><i data-lucide="volume-2" class="w-3 h-3"></i></button>
+                    </div>
+                </div>
+            `).join('');
+
+            lucide.createIcons();
+        }
+
+        window.onload = () => {
+            document.getElementById('searchInput').oninput = renderUI;
+            renderUI();
+        };
+    </script>
+</body>
+</html>
